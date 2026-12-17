@@ -21,14 +21,17 @@ async function attempt(service: Service): Promise<Outcome> {
   const signal = AbortSignal.timeout(service.timeout ?? 10_000);
   let res: Response | undefined;
 
+  const start = performance.now();
+
   try {
     res = await fetch(service.url, { ...service.init, signal });
+    const ms = Math.round(performance.now() - start);
     const outcome = toOutcome(await service.check(res));
 
     if (outcome.state === 'down') {
       return { ...outcome, error: describe(res) };
     }
-    return outcome;
+    return { ...outcome, ms };
   } catch (err) {
     const error = res ? `${err} · ${describe(res)}` : String(err);
     return { state: 'down', note: null, error };

@@ -7,6 +7,7 @@ export default {
       name: 'Packbase Front-End',
       group: 'Packbase',
       url: 'https://packbase.app',
+      record_rs: true,
       check: (res) => (res.status === 200 ? 'up' : 'down'),
     },
 
@@ -15,6 +16,7 @@ export default {
       name: 'Packbase API',
       group: 'Packbase',
       url: 'https://api.packbase.app/health',
+      record_rs: true,
       check: async (res) => {
         const body = await res.json();
 

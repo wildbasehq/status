@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import type { Config, Day, History, Outcome, ServiceHistory, Span } from '../types.ts';
+import type { Config, Day, History, Outcome, Sample, ServiceHistory, Span } from '../types.ts';
 
 const MAX_DAYS = 90;
 const MAX_OUTAGES = 50;
 const MAX_OUTAGE_AGE = 90 * 24 * 60 * 60 * 1000;
+const MAX_SAMPLE_AGE = 24 * 60 * 60 * 1000;
 const MAX_BYTES = 256 * 1024;
 const REBUILD_EVERY = 60 * 60 * 1000;
 
@@ -58,6 +59,7 @@ export function record(
       since: before?.state === outcome.state ? before.since : at,
       days: addToDays(before?.days ?? [], melbourneDate(now), outcome),
       outages: addToOutages(before?.outages ?? [], outcome, now),
+      ...(service.record_rs && { rs: addToSamples(before?.rs ?? [], outcome, now) }),
     };
   });
 
@@ -98,6 +100,13 @@ function addToOutages(outages: Span[], outcome: Outcome, now: Date): Span[] {
   return spans
     .filter((span) => span.to === null || Date.parse(span.to) >= cutoff)
     .slice(-MAX_OUTAGES);
+}
+
+// A down check is a gap (null): its time says nothing about how fast the service is.
+function addToSamples(samples: Sample[], outcome: Outcome, now: Date): Sample[] {
+  const ms = outcome.state === 'down' ? null : (outcome.ms ?? null);
+  const cutoff = now.getTime() - MAX_SAMPLE_AGE;
+  return [...samples, { at: now.toISOString(), ms }].filter((sample) => Date.parse(sample.at) > cutoff);
 }
 
 export function serialize(history: History): string {

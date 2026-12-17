@@ -15,3 +15,7 @@ maintenance: [
   { from: '2026-12-20T22:00+11:00', to: '2026-12-21T01:00+11:00', note: 'Database upgrade' },
 ],
 ```
+
+To graph a service's response time on its status window, set `record_rs: true`.
+Each check then keeps how long the response took to arrive, for the last 24
+hours; a check that was down is kept as a gap.

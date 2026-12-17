@@ -10,6 +10,8 @@ export interface Service {
   init?: RequestInit;
   timeout?: number;
   maintenance?: Window[];
+  /** Keep each check's response time, for the service's graph on the site. */
+  record_rs?: boolean;
   check: (res: Response) => Result | Promise<Result>;
 }
 
@@ -27,6 +29,8 @@ export interface Outcome {
   state: State;
   note: string | null;
   error?: string;
+  /** Milliseconds until the response's headers arrived. */
+  ms?: number;
 }
 
 export interface Day {
@@ -53,6 +57,14 @@ export interface ServiceHistory {
   since: string;
   days: Day[];
   outages: Span[];
+  /** The last 24 hours of response times, oldest first; only with `record_rs`. */
+  rs?: Sample[];
+}
+
+export interface Sample {
+  at: string;
+  /** null when the check was down. */
+  ms: number | null;
 }
 
 export interface History {
