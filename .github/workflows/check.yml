@@ -1,0 +1,76 @@
+name: Check services
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - status.config.ts
+      - check.ts
+      - rebuild.ts
+      - lib/**
+      - types.ts
+      - .github/workflows/check.yml
+
+concurrency:
+  group: status
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Fetch the previous history
+        run: |
+          # ls-remote exits 2 when the branch doesn't exist yet
+          set +e
+          git ls-remote --exit-code --heads origin status-data > /dev/null
+          code=$?
+          set -e
+          if [ "$code" = 2 ]; then
+            echo "No status-data branch yet: first run"
+            exit 0
+          fi
+          if [ "$code" != 0 ]; then
+            echo "::error::git ls-remote failed with exit code $code"
+            exit 1
+          fi
+          git fetch origin status-data --depth=1
+          git show FETCH_HEAD:history.json > prev.json
+
+      - name: Check the services
+        id: check
+        run: |
+          prev=-
+          if [ -s prev.json ]; then prev=prev.json; fi
+          node check.ts "$prev" next.json ${{ github.event_name == 'push' && '--force' || '' }}
+
+      - name: Publish the history as one commit
+        run: |
+          git config user.name "wildhq-status"
+          git config user.email "status@users.noreply.github.com"
+          blob=$(git hash-object -w next.json)
+          tree=$(printf '100644 blob %s\thistory.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "Status at $(date -u +%FT%TZ)")
+          git push -f origin "$commit:refs/heads/status-data"
+
+      - name: Rebuild the site
+        if: steps.check.outputs.rebuild == 'true'
+        run: node rebuild.ts
+        env:
+          CF_DEPLOY_HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_TRIGGER_ID: ${{ secrets.CF_TRIGGER_ID }}

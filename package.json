@@ -1,0 +1,11 @@
+{
+  "name": "wildhq-status",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "node check.ts - next.json"
+  }
+}
